@@ -47,6 +47,10 @@ window.__ModuleLoader__.load({
 			".cn-search{flex:1;min-width:80px;display:flex;align-items:center;gap:4px;border:1px solid var(--cn-border);border-radius:8px;padding:1px 4px 1px 8px;background:var(--cn-input-bg)}",
 			".cn-search input{flex:1;min-width:0;border:none;outline:none;background:transparent;color:var(--cn-fg);font-size:12px;line-height:20px;padding:0}",
 			".cn-search input::placeholder{color:var(--cn-dim3)}",
+			// 跳转到行号：与查找框同一观感，宽度足够放下 6 位行号
+			".cn-goto{flex:none;display:flex;align-items:center;gap:2px;border:1px solid var(--cn-border);border-radius:8px;padding:1px 2px 1px 8px;background:var(--cn-input-bg)}",
+			".cn-goto input{flex:none;width:52px;border:none;outline:none;background:transparent;color:var(--cn-fg);font-size:12px;line-height:20px;padding:0}",
+			".cn-goto input::placeholder{color:var(--cn-dim3)}",
 			".cn-count{flex:none;color:var(--cn-dim);font-size:11px;white-space:nowrap;min-width:34px;text-align:center}",
 			".cn-mini{border:none;background:transparent;color:var(--cn-dim);cursor:pointer;border-radius:5px;font-size:12px;line-height:18px;padding:0 4px}",
 			".cn-mini:hover{color:var(--cn-accent)}",
@@ -55,7 +59,7 @@ window.__ModuleLoader__.load({
 			".cn-warn .cn-mini,.cn-more-err .cn-mini{margin-left:8px;font-size:12px;color:var(--cn-accent)}",
 			".cn-mini:disabled{opacity:.55;cursor:default}",
 			// 宿主的全局样式常把 outline:none 套在 button 上，键盘用户就没了落点
-			".cn-chip:focus-visible,.cn-symbtn:focus-visible,.cn-mini:focus-visible,.cn-symclose:focus-visible,.cn-search input:focus-visible{outline:2px solid var(--cn-accent);outline-offset:1px}",
+			".cn-chip:focus-visible,.cn-symbtn:focus-visible,.cn-mini:focus-visible,.cn-symclose:focus-visible,.cn-search input:focus-visible,.cn-goto input:focus-visible{outline:2px solid var(--cn-accent);outline-offset:1px}",
 			".cn-ico{width:14px;height:14px;display:inline-block;vertical-align:-2px;fill:currentColor}",
 			".cn-warn{flex:none;color:var(--cn-warn);background:var(--cn-warn-bg);border-radius:6px;padding:3px 10px;font-size:12px;line-height:16px;margin:6px 10px 0}",
 			".cn-body{position:relative;flex:1;min-height:0;overflow:auto;margin-top:6px;border-top:1px solid var(--cn-border)}",
@@ -1397,6 +1401,11 @@ window.__ModuleLoader__.load({
 			"search.pendingJump": "当前匹配在第 {line} 行（已加载 {n} 行）：按 Enter 或「下一个」定位",
 			"search.jumping": "正在读取到第 {line} 行…（已加载 {n} 行）",
 			"search.beyondCap": "另有 {n} 处匹配在第 {cap} 行之后（超出预览上限）",
+			"goto.placeholder": "行号",
+			"goto.go": "跳转",
+			"goto.aria": "跳转到指定行：输入行号后按 Enter",
+			"goto.invalid": "请输入从 1 开始的正整数行号",
+			"goto.outOfRange": "文件共 {total} 行，没有第 {line} 行",
 			"selection.add": "添加到对话",
 			"selection.added": "已添加到对话",
 			"selection.conflict": "输入框正忙或草稿已改动，请再点一次",
@@ -1454,6 +1463,11 @@ window.__ModuleLoader__.load({
 			"search.pendingJump": "This match is on line {line} ({n} lines loaded): press Enter or Next to go there",
 			"search.jumping": "Reading up to line {line}… ({n} lines loaded)",
 			"search.beyondCap": "{n} more match(es) are past line {cap} (beyond the preview cap)",
+			"goto.placeholder": "Line",
+			"goto.go": "Go",
+			"goto.aria": "Go to line: type a line number and press Enter",
+			"goto.invalid": "Enter a positive whole line number (starting at 1)",
+			"goto.outOfRange": "The file has {total} lines, so line {line} does not exist",
 			"selection.add": "Add to conversation",
 			"selection.added": "Added to conversation",
 			"selection.conflict": "The composer is busy or the draft changed — click again",
@@ -1834,6 +1848,12 @@ window.__ModuleLoader__.load({
 			const [searchStep, setSearchStep] = react.useState(0);
 			/** 当前匹配还没加载到时的提示 / 续读进度（null = 无提示）。 */
 			const [searchJump, setSearchJump] = react.useState(null);
+			/** 「跳转到行号」输入框原文（受控）。 */
+			const [gotoText, setGotoText] = react.useState("");
+			/** 正在续读到的目标行（1 基；null = 没有待跳转的行）。 */
+			const [gotoTarget, setGotoTarget] = react.useState(null);
+			/** 行号输入的即时反馈（非法 / 越界 / 不可达），null = 无提示。 */
+			const [gotoNotice, setGotoNotice] = react.useState(null);
 			/** 上一轮 effect 见到的 searchStep：区分「用户按了上/下一处」与「只是改了查询」。 */
 			const lastStepRef = react.useRef(0);
 			/** 正在为哪一行续读（1 基；null = 没有在续读）。 */
@@ -2355,6 +2375,9 @@ window.__ModuleLoader__.load({
 				// 换文件后旧的查找定位目标不再有效
 				pendingJumpRef.current = null;
 				setSearchJump(null);
+				// 行号跳转同理：上一份文件的行号对新文件没有意义
+				setGotoTarget(null);
+				setGotoNotice(null);
 				// 预览上限是「每个文件」的选择：换文件回到默认软上限
 				lineCapRef.current = __cn.MAX_PREVIEW_LINES;
 				setCapLifted(false);
@@ -2541,6 +2564,63 @@ window.__ModuleLoader__.load({
 			};
 
 			const jumpToLine = (line) => flashLines(line, line);
+
+			/**
+			 * 「跳转到第 N 行」：输入 → 目标判定（纯函数 gotoLineState）→ 直接闪 /
+			 * 逐块续读 / 明确拒绝。
+			 *
+			 * 与查找跳转的区别：这里的目标是**用户自己指的行**，没有「下一处」可以
+			 * 退让。所以越界和不可达都当场说清楚，绝不 clamp 到末行去闪一行用户没
+			 * 指过的代码。
+			 */
+			const submitGoto = () => {
+				const state = __cn.gotoLineState(gotoText, {
+					renderedCount: renderedCount,
+					totalLines: totalLines,
+					// 续读还得有意义：没到 EOF、没顶到预览上限、上一次读页没有失败
+					canLoadMore: !atEnd && renderedCount < lineCap && loadError === null
+				});
+				if (state.kind === "empty") { setGotoNotice(null); return; }
+				// 非法 / 越界 / 加载不到：都只提示，不闪任何行
+				if (state.kind !== "jump" && state.kind !== "pending") {
+					setGotoTarget(null);
+					setGotoNotice(state);
+					return;
+				}
+				setGotoNotice(null);
+				if (state.kind === "jump") { flashLines(state.line, state.line); return; }
+				// pending：交给下面的 effect 逐块续读，读到该行再闪
+				setGotoTarget(state.line);
+			};
+
+			// 目标行还没加载：逐块续读（每渲染一轮读一块，界面不卡），读到就闪。
+			// 续不动了（EOF / 预览上限 / 读页失败）就把目标换成不可达提示，而不是
+			// 让「正在读取…」永远挂着。
+			react.useEffect(() => {
+				if (gotoTarget === null) return;
+				if (gotoTarget <= renderedCount) {
+					setGotoTarget(null);
+					flashLines(gotoTarget, gotoTarget);
+					return;
+				}
+				if (!atEnd && renderedCount < lineCap && loadError === null) {
+					if (!loading) void loadRef.current(pageRef.current.gen, 1);
+					return;
+				}
+				setGotoTarget(null);
+				setGotoNotice({ kind: "unreachable", line: gotoTarget, total: 0, rendered: renderedCount });
+			}, [gotoTarget, renderedCount, atEnd, loading, lineCap, loadError]);
+
+			const onGotoKeyDown = (e) => {
+				// 输入法组合中的 Enter / Esc 属于输入法，放行
+				if (isComposingEvent(e)) return;
+				if (e.key === "Enter") { e.preventDefault(); submitGoto(); return; }
+				if (e.key === "Escape") {
+					setGotoText("");
+					setGotoTarget(null);
+					setGotoNotice(null);
+				}
+			};
 
 			// 引用 chip 的点击落地：better-sidebar 的 openFile 把 line / lineEnd 交给
 			// 预览器，这里滚到起始行并把整段被引行闪一下；onLineConsumed 告诉宿主
@@ -2900,6 +2980,16 @@ window.__ModuleLoader__.load({
 					? ""
 					: (curIndex + 1) + "/" + matchState.total + (matchState.kind === "countCapped" ? "+" : "");
 
+			// 行号输入的三句反馈：非法输入 / 超出文件行数 / 目标行还没加载到。
+			// 「还没加载到」沿用引用跳转的同一句文案（lineNotRendered），两处说的是同一件事。
+			const gotoNoticeText = gotoNotice === null
+				? ""
+				: gotoNotice.kind === "invalid"
+					? t("goto.invalid")
+					: gotoNotice.kind === "outOfRange"
+						? t("goto.outOfRange").replace("{line}", String(gotoNotice.line)).replace("{total}", String(gotoNotice.total))
+						: t("lineNotRendered").replace("{line}", String(gotoNotice.line)).replace("{n}", String(gotoNotice.rendered));
+
 			return jsxs("div", {
 				className: "cn-root",
 				style: rootStyle,
@@ -2985,7 +3075,33 @@ window.__ModuleLoader__.load({
 										children: "↓"
 									}, "next")
 								]
-							})
+							}),
+							// 跳转到第 N 行：与查找并列的独立入口（行号是用户已知的坐标，
+							// 不该逼他先在查找框里搜点什么）。
+							jsxs("div", {
+								className: "cn-goto",
+								children: [
+									jsx("input", {
+										type: "text",
+										inputMode: "numeric",
+										value: gotoText,
+										placeholder: t("goto.placeholder"),
+										"aria-label": t("goto.aria"),
+										title: t("goto.aria"),
+										onChange: (e) => { setGotoText(e.target.value); },
+										onKeyDown: onGotoKeyDown,
+										spellCheck: false
+									}, "input"),
+									jsx("button", {
+										type: "button",
+										className: "cn-mini",
+										title: t("goto.go"),
+										"aria-label": t("goto.go"),
+										onClick: submitGoto,
+										children: t("goto.go")
+									}, "go")
+								]
+							}, "goto")
 						]
 					}, "searchbar") : null,
 					// 超 5MB：宿主不给正文，这里用 sidebar/api/fs.readPage 只读分页。
@@ -3028,6 +3144,18 @@ window.__ModuleLoader__.load({
 					lineNotice !== null
 						? jsx("div", { className: "cn-warn", role: "status", children: t("lineNotRendered").replace("{line}", String(lineNotice.line)).replace("{n}", String(lineNotice.rendered)) }, "linenotice")
 						: null,
+					// 行号输入的反馈：非法 / 超出文件行数 / 目标行加载不到（都不闪错误的行）
+					gotoNotice === null
+						? null
+						: jsx("div", { className: "cn-warn", role: "status", children: gotoNoticeText }, "gotonotice"),
+					// 行号跳转正在续读到目标行：与查找跳转共用同一句「正在读取到第 N 行…」
+					gotoTarget === null || gotoTarget <= renderedCount
+						? null
+						: jsx("div", {
+							className: "cn-note",
+							role: "status",
+							children: t("search.jumping").replace("{line}", String(gotoTarget)).replace("{n}", String(renderedCount))
+						}, "gotojump"),
 					// 分页态后台搜索：进度 / 预算截断 / 读页失败。
 					scanning
 						? jsx("div", {

@@ -5,9 +5,10 @@
 > **这是 [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav) 的 fork。**
 > 上游目前未发布到 npm，本 fork 补上了「选中文字 → 添加到对话」（v0.1.2 起）、
 > **常见配置文件支持**（v0.2.0 起）、**Protocol Buffers 支持**（v0.3.0 起）、
-> **可点击的引用 chip**（v0.4.0 起）与**大文件分块 / 分页预览**（v0.5.0 起），并以
+> **可点击的引用 chip**（v0.4.0 起）、**大文件分块 / 分页预览**（v0.5.0 起）与
+> **跳转到第 N 行**（v0.6.0 起），并以
 > [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> 发布到 npm（当前版本 **0.5.0**；npm 上此前的最新版是 0.4.0）。
+> 发布到 npm（当前版本 **0.6.0**；npm 上此前的最新版是 0.5.0）。
 > 差异见下方[**Fork 说明**](#fork-说明)；v0.1.2 的改动已作为 PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1) 提交上游。
 
@@ -18,6 +19,7 @@ DSH（DeepSeek Harness）Web 插件 —— **dsh-better-sidebar 代码预览导�
 - 🎨 **按类型语法高亮** —— 扩展名 → 语言识别，轻量自研分词器（注释 / 字符串 / 关键字 / 类型 / 数字 / 函数），深浅色主题自动跟随
 - 🧭 **符号大纲切换** —— 解析 class / interface / struct / enum / impl、方法 / 函数、变量 / 字段 / 常量；按「全部 / 类 / 方法 / 变量」筛选，下拉符号列表一键跳转定位（行闪烁，符号行可用 Tab 聚焦 + `Enter` / `Space` 触发）；单次最多列出 500 个符号，到达上限时在代码区上方提示「符号过多，仅列出前 500 个」
 - 🔍 **文件内查找** —— 高亮全部匹配、当前匹配强调、`n/m` 计数、↑/↓ 或 `Enter` / `Shift+Enter` 上下跳转、区分大小写开关；按**字面子串**匹配（`.` `*` `(` 等正则元字符就是它自己），最多 2000 条匹配，超出时计数显示为 `2000+`；查找覆盖**整个文件**（≤5 MB 直接在内存正文里搜；>5 MB 后台按页扫描并显示进度），**不必先滚动加载到目标位置** —— 命中行还没加载时按 Enter / 下一个会自动续读到该行再跳过去
+- 🎯 **跳转到第 N 行** —— 工具条右侧的行号输入框输入行号后按 `Enter`（或点「跳转」）即定位到该行并闪烁：目标行还没加载时自动续读块直到到达（顶部显示「正在读取到第 N 行…」），已加载则立即滚动到位；输入非正整数会提示「请输入从 1 开始的正整数行号」，超过文件总行数会提示「文件共 N 行，没有第 N 行」，**不会把行号夹到末行去闪一行你没指的代码**；`Esc` 清空输入
 - 🖱️ **选中文字 → 添加到对话** —— 在预览里划选任意代码，选区上方浮出「添加到对话」按钮，点击即把选区落成一枚可点击的 **引用 chip**（`引用 文件 L起-止`，与 better-sidebar 0.30 的 quote chip 同形）：输入框里只占一枚 chip，**发送时展开**为 `相对路径:起止行` 围栏代码块（超过 500 字的选区只留路径行）；点击 chip 跳回源文件并闪烁被引行段。宿主没有 chip 通道 / 记录写不进存储时按 better-sidebar 的降级链回退：内置 `reference` chip → 直接插入围栏块
 - 🗂️ **常见配置文件支持** —— JSON / YAML / TOML / XML / INI / properties / dotenv 等配置格式同样有高亮与大纲：键、段头、XML 元素与属性分别上色，段头归「类」、键与属性归「变量」，嵌套层级在符号列表里显示为 `键 — 所属段`
 - 🧾 **大文件不再 500 KB 截断** —— 预览内容超过首屏预算时按 256 KiB 分块加载（首屏 2 块，滚动近底自动续读，也可「加载更多 / 全部加载」），行号全局连续，默认最多 50,000 行（可点「加载全部（解除上限）」继续加载到文件末尾）；DOM 只保留视口附近的几十行（虚拟滚动，其余用占位高度撑出滚动条），打开 16k 行文件不再卡死；超过宿主 5 MB 内联上限的文件改走 `fs.readPage` 只读分页（128 KiB / 页；宿主把页尾裁到整行，单行超过一页时返回未裁剪窗口，本插件会把连续页拼回同一行），带进度、重试与下载；**查找覆盖全文**（≤5 MB 搜内存正文，>5 MB 后台按页扫描），大纲只覆盖已加载的行并在界面说明
@@ -44,7 +46,7 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 已经装过本插件时，请**指定精确版本**，不要只依赖 `^` 范围（版本号见上方「当前版本」或 `npm view @whybebabo/dsh-code-nav version`）：
 
 ```
-@whybebabo/dsh-code-nav@0.5.0
+@whybebabo/dsh-code-nav@0.6.0
 ```
 
 原因：pnpm 11 的供应链防护默认值 `minimumReleaseAge: 1440` 表示"发布满 24 小时的版本才优先安装"。由于这是**内置默认值**（非显式配置），`minimumReleaseAgeStrict` 默认为 `false` —— pnpm 不会报错，而是退回安装一个"够老"的版本。于是已装 0.1.1 的人再执行 `^0.1.1`，pnpm 会认为 0.1.1 够老、新版本太新，**命令显示成功、版本却停在原地**。
@@ -86,6 +88,13 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 > 超长单行（>8,000 字符或 >500 段）关闭逐 token 高亮以保证滚动流畅。同时修复分页
 > 长行拼接、跨块分词状态、Kotlin `enum class`、上限解除入口、冻结输入框插入等
 > 正确性问题。
+>
+> 0.6.0 是**行号跳转版**：工具条查找框右侧新增行号输入框，输入行号后按 `Enter`
+> （或点「跳转」）即定位到该行并闪烁。目标行还没加载时自动逐块续读（顶部显示
+> 「正在读取到第 N 行…」，分页文件同样适用）；输入非正整数、或行号超过文件总行数
+> 时明确提示并**不闪任何行** —— 不会把行号夹到末行去闪一行你没指的代码。行号判定
+> 抽成纯函数 `gotoLineState`（`invalid` / `outOfRange` / `unreachable` / `pending` /
+> `jump`），行为由单元测试与 jsdom 渲染用例共同看住。
 
 ## Fork 说明
 
@@ -93,9 +102,9 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 
 **为什么 fork**：上游以 `priority: 10` 注册预览器，`.ts` 等扩展名被它接管后，内置 `TextEditor` 不再挂载 —— 而 better-sidebar 的「选中文字 → 添加到对话」浮层只实现在 `TextEditor` 内部，`betterSidebar` 服务面也没有任何选区 / 浮层 / 草稿 API，导致这些文件直接失去该能力。上游暂无此功能，且有本地使用需求。
 
-**相对上游的差异**（v0.1.2 的改动即 PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1) 的内容；v0.2.0 追加配置文件支持；v0.2.1 修样式归属；v0.2.2 修正确性并加固构建/发布链路；v0.3.0 新增 Protocol Buffers；v0.4.0 引用 chip 可点击；v0.5.0 大文件分块 / 分页预览）：
+**相对上游的差异**（v0.1.2 的改动即 PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1) 的内容；v0.2.0 追加配置文件支持；v0.2.1 修样式归属；v0.2.2 修正确性并加固构建/发布链路；v0.3.0 新增 Protocol Buffers；v0.4.0 引用 chip 可点击；v0.5.0 大文件分块 / 分页预览；v0.6.0 跳转到第 N 行）：
 
-| 项 | 上游 `dsh-code-nav@0.1.0` | 本 fork `@whybebabo/dsh-code-nav@0.5.0` |
+| 项 | 上游 `dsh-code-nav@0.1.0` | 本 fork `@whybebabo/dsh-code-nav@0.6.0` |
 |---|---|---|
 | 选中文字 → 添加到对话 | ❌ 无（接管后该能力消失） | ✅ 选区上方浮层按钮 → 会话输入框里落成一枚引用 chip |
 | 草稿形态 | — | 与 better-sidebar 0.30 同形：`引用 文件 L起-止` 的紧凑 chip；点击跳回源文件并闪烁被引行段 |
@@ -106,9 +115,10 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 | 配置文件支持 | ❌ 无（json / yaml / toml / xml 等落到内置查看器，无高亮与大纲） | ✅ JSON / YAML / TOML / XML / INI / properties / dotenv 的高亮 + 结构大纲 |
 | 新增语言 | ❌ 无 `.proto` | ✅ Protocol Buffers（`.proto`）高亮 + 大纲：message / enum / oneof / 字段 / service / rpc / extend |
 | 大文件预览 | ❌ 500 KB 后截断 | ✅ ≤5 MB 按 256 KiB 分块、>5 MB 走 `fs.readPage` 只读分页；虚拟滚动只挂视口附近行；查找覆盖整个文件；50,000 行软上限可解除 |
+| 跳转到指定行 | — | ✅ 工具条行号输入框 + `Enter` / 「跳转」按钮；目标行未加载时逐块续读后再定位；非法 / 越界行号明确提示，不夹到末行 |
 | 大纲 / 查找的正确性 | — | Vue / Svelte 多个 `<script>` 块都解析且行号回加原文坐标；大小写不敏感匹配的行列位置用原文坐标（`toLowerCase()` 后长度变化的字符不再错位）；JSON 键还原 `\uXXXX` 等转义；查找覆盖整个文件（≤5 MB 内存正文 / >5 MB 后台按页扫描，扫描预算 64 MB），上限（默认加载 50,000 行、可手动解除 / 2000 条匹配 / 500 个符号）在界面上说明 |
 | 包名 | `dsh-code-nav` | `@whybebabo/dsh-code-nav`（避免占用上游名称） |
-| 版本 | 0.1.0（未发布 npm） | 0.4.x（发布到 npm；版本号以 `package.json` 为准） |
+| 版本 | 0.1.0（未发布 npm） | 0.6.x（发布到 npm；版本号以 `package.json` 为准） |
 | 构建产物 id | 硬编码 `dsh-code-nav` | 由 `scripts/build.mjs` 从 `package.json` 注入，改名不再漂移；构建期校验顶层重名 / 残留 import / 导出面 / 产物逐行等于源码 |
 | `<style>` 归属标记 | — | 以**完整包名**标记 `data-plugin`（v0.2.1 修）：client-modules 卸载 / 热替换时按包名回收样式，短名会让 `<style>` 残留、界面串味 |
 | 其余（高亮 / 大纲 / 查找） | 同上 | **无差异**，与上游一致 |
@@ -153,7 +163,7 @@ npm run release        # 发布演练（--dry-run，不写 git、不发网络请
 
 `lib/client.js` 是**产物**，改了 `src/**` 或 `scripts/client.template.js` 都必须重新 `npm run build`，
 否则单测里的「产物 == 源码」逐字比对会失败（CI 同样会失败）。无第三方依赖，全程只用 node。
-`test/` 下是纯逻辑单测（395 例：分词 + 各语言大纲 + 配置格式 + 查找 + 全文扫描 + 渲染窗口 + 虚拟滚动窗口 + 文件分块 + 选区载荷 + 草稿坐标 + 引用 chip 运行时 + 视图派生状态 + 构建/发布校验），
+`test/` 下是纯逻辑单测（402 例：分词 + 各语言大纲 + 配置格式 + 查找 + 全文扫描 + 渲染窗口 + 虚拟滚动窗口 + 文件分块 + 选区载荷 + 草稿坐标 + 引用 chip 运行时 + 视图派生状态（含行号跳转判定） + 构建/发布校验），
 其中一例会数 `test/` 下所有测试文件的 `test()` 数量并与两份 README 对齐 —— 加测试却忘改文档会直接失败。
 
 - `src/lang-registry.js` —— 扩展名映射 + 语言元数据（关键字 / 注释语法 / 字符串引号 / 配置格式的上色指令）
@@ -176,7 +186,7 @@ npm run release        # 发布演练（--dry-run，不写 git、不发网络请
 ```sh
 node scripts/release-code-nav.mjs --dry-run   # 只打印计划（含产物新鲜度），不写 git、不发请求
 node scripts/release-code-nav.mjs --yes       # 真正发布：建仓(如缺) → push → tag → release → 上传 tgz
-node scripts/release-code-nav.mjs --yes --notes-file release-notes/v0.5.0.md
+node scripts/release-code-nav.mjs --yes --notes-file release-notes/v0.6.0.md
                                              # Release 正文来自该 Markdown；标题取首个标题行
                                              # （可用 --title 覆盖），已存在的 Release 会同步更新
 node scripts/pr-better-sidebar.mjs --dry-run  # 上游 PR 流程演练（取 token / clone / commit / push 之前就会退出）

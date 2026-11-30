@@ -106,6 +106,42 @@ export function lineWindowState(line, lineEnd, renderedCount) {
 }
 
 /**
+ * 「跳转到第 N 行」的输入解析与目标判定。
+ *
+ * 只接受十进制整数（允许首尾空白与前导 0：`12` / ` 12 ` / `012` 都指向第 12 行）。
+ * `0`、`1.5`、`1e3`、`3行`、负数一律 invalid —— 悄悄取整或截断会把用户送到一行
+ * 他没有指的行上。超出安全整数范围的输入同样按非法处理：任何真实文件都不会有
+ * 那么多行，而 `Infinity` 之类的数字没法放进提示文案里。
+ *
+ * 判定顺序是「先否定、后跳转」：
+ * - `outOfRange`：已知总行数（内存态正文 / 已读到 EOF）且请求行超出 —— 要说「文件
+ *   共 N 行」，而不是把行号夹到末行去闪别的代码；
+ * - `unreachable`：目标行还没加载，且已经没有续读的理由（EOF / 预览上限 / 读页失败）；
+ * - `pending`：目标行还没加载，但还能续读（调用方逐块加载到该行后再闪）；
+ * - `jump`：目标行已在渲染窗口内，可以直接定位并闪烁。
+ *
+ * @param {unknown} input 输入框原文
+ * @param {{renderedCount?:unknown, totalLines?:unknown, canLoadMore?:unknown}} [signals]
+ *   `totalLines` 为 null / undefined 表示「还不知道文件有多少行」（分页态尚未读到
+ *   EOF）；`canLoadMore` 是调用方给出的「继续读一块还有意义」结论。
+ * @returns {{kind:"empty"|"invalid"|"outOfRange"|"unreachable"|"pending"|"jump", line:number, total:number, rendered:number}}
+ */
+export function gotoLineState(input, signals = {}) {
+	const count = (value) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
+	const rendered = count(signals.renderedCount);
+	const total = count(signals.totalLines);
+	const text = typeof input === "string" ? input.trim() : "";
+	if (text === "") return { kind: "empty", line: 0, total, rendered };
+	if (!/^[0-9]+$/.test(text)) return { kind: "invalid", line: 0, total, rendered };
+	const line = Number(text);
+	if (!Number.isSafeInteger(line) || line < 1) return { kind: "invalid", line: 0, total, rendered };
+	if (total > 0 && line > total) return { kind: "outOfRange", line, total, rendered };
+	if (line <= rendered) return { kind: "jump", line, total, rendered };
+	if (signals.canLoadMore === true) return { kind: "pending", line, total, rendered };
+	return { kind: "unreachable", line, total, rendered };
+}
+
+/**
  * 查找计数在「被渲染窗口裁剪」之后该怎么显示。
  *
  * `findMatches` 的上限（MAX_MATCHES）与渲染窗口是两个不同的裁剪：前者限制总数，

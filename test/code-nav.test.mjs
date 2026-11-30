@@ -1936,6 +1936,12 @@ test("built client bundle ships the lifecycle and a11y fixes", () => {
   assert.ok(bundle.includes("useDeferredValue"), "查找未做延后计算");
   // rangeCount 为 0 时 getRangeAt(0) 会抛 IndexSizeError
   assert.ok(bundle.includes("sel.rangeCount === 0"), "选区未判空");
+  // 跳转到第 N 行：输入必须接到纯函数判定（越界/非法不夹行号），
+  // 且续读沿用同一套加载器（否则目标行永远到不了）
+  assert.ok(bundle.includes("__cn.gotoLineState"), "行号跳转未接上纯函数判定");
+  assert.ok(bundle.includes("cn-goto"), "缺少行号输入框的结构/样式");
+  assert.ok(bundle.includes('t("goto.invalid")') && bundle.includes('t("goto.outOfRange")'), "行号输入的反馈文案缺失");
+  assert.ok(bundle.includes("gotoTarget"), "行号跳转缺少续读目标状态");
 });
 
 test("READMEs stay in sync with package.json and the documented workflow", () => {

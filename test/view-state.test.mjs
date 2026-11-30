@@ -4,6 +4,7 @@
  * 覆盖三个曾出过真实缺陷的边界：
  *  - 深色判定：宿主 `html.color-scheme` 权威 vs 系统偏好 vs 透明背景（不能被当黑）；
  *  - 行跳转窗口：窗口外必须标记出来，不能 clamp 后假装落地；
+ *  - 行号输入：非法输入不猜、越界不夹、加载不到时不假装在等；
  *  - 查找计数：可导航条数 vs MAX_MATCHES / 渲染窗口的两个裁剪口径。
  * 以及筛选空大纲的文案选择。零依赖，`node --test` 直接跑。
  */
@@ -12,6 +13,7 @@ import assert from "node:assert/strict";
 
 import {
 	capControls,
+	gotoLineState,
 	matchWindowState,
 	scanStopState,
 	symbolsEmptyKind,
@@ -127,6 +129,61 @@ test("line window: floors fractional line numbers", () => {
 	assert.equal(lineWindowState(20.9, 30.9, 100).start, 20);
 	assert.equal(lineWindowState(20.9, 30.9, 100).end, 30);
 	assert.equal(lineWindowState(99.9, 300, 100.5).end, 100);
+});
+
+// ---------- gotoLineState ----------
+
+test("goto line: digits, surrounding blanks and leading zeros point at the same line", () => {
+	assert.deepEqual(gotoLineState("12", { renderedCount: 100, totalLines: 100 }), {
+		kind: "jump", line: 12, total: 100, rendered: 100
+	});
+	assert.equal(gotoLineState("  12  ", { renderedCount: 100 }).line, 12);
+	assert.equal(gotoLineState("012", { renderedCount: 100 }).line, 12);
+});
+
+test("goto line: an empty box asks nothing and nags nothing", () => {
+	for (const input of ["", "   ", null, undefined]) {
+		assert.equal(gotoLineState(input, { renderedCount: 100 }).kind, "empty", "input " + String(input));
+	}
+});
+
+test("goto line: non-integer input is invalid, never rounded", () => {
+	for (const input of ["0", "1.5", "-3", "1e3", "3行", "12 34", "+7"]) {
+		assert.equal(gotoLineState(input, { renderedCount: 100 }).kind, "invalid", "input " + String(input));
+	}
+	// 超长数字（> 安全整数）不是任何真实文件的合法行号
+	assert.equal(gotoLineState("99999999999999999999", { renderedCount: 100 }).kind, "invalid");
+});
+
+test("goto line: a line past the known total is out of range, not clamped", () => {
+	assert.deepEqual(gotoLineState("500", { renderedCount: 100, totalLines: 300 }), {
+		kind: "outOfRange", line: 500, total: 300, rendered: 100
+	});
+	// 末行本身仍然可跳
+	assert.equal(gotoLineState("300", { renderedCount: 100, totalLines: 300, canLoadMore: true }).kind, "pending");
+});
+
+test("goto line: a line past the rendered window waits for more blocks", () => {
+	assert.equal(gotoLineState("250", { renderedCount: 100, canLoadMore: true }).kind, "pending");
+	// 总数已知、行号也在范围内，只是还没加载到这一块
+	assert.deepEqual(gotoLineState("250", { renderedCount: 100, totalLines: 300, canLoadMore: true }), {
+		kind: "pending", line: 250, total: 300, rendered: 100
+	});
+});
+
+test("goto line: a line nothing can load is unreachable, not pending", () => {
+	assert.deepEqual(gotoLineState("250", { renderedCount: 100, canLoadMore: false }), {
+		kind: "unreachable", line: 250, total: 0, rendered: 100
+	});
+	// 没有 canLoadMore 也要按不可达处理：不能挂一个永远不会完成的「正在读取…」
+	assert.equal(gotoLineState("250", { renderedCount: 100 }).kind, "unreachable");
+});
+
+test("goto line: the last rendered line jumps, an empty view never does", () => {
+	assert.equal(gotoLineState("100", { renderedCount: 100, canLoadMore: true }).kind, "jump");
+	assert.equal(gotoLineState("1", { renderedCount: 100 }).kind, "jump");
+	assert.equal(gotoLineState("1", { renderedCount: 0, canLoadMore: true }).kind, "pending");
+	assert.equal(gotoLineState("1", { renderedCount: 0, canLoadMore: false }).kind, "unreachable");
 });
 
 // ---------- matchWindowState ----------

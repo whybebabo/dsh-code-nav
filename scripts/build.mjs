@@ -47,7 +47,7 @@ export const EXPORTS = [
   "CHUNK_CHARS", "INITIAL_CHUNK_CHARS", "MAX_PREVIEW_LINES", "PLAIN_CHUNK_CHARS",
   "lineCountOf", "planChunk", "chunkFromRead", "chunkNeedsPlain",
   "ROW_HEIGHT", "OVERSCAN_ROWS", "NOMINAL_VIEW_HEIGHT", "rowWindow", "rowScrollTop",
-  "themeIsDark", "lineWindowState", "matchWindowState", "symbolsEmptyKind",
+  "themeIsDark", "lineWindowState", "gotoLineState", "matchWindowState", "symbolsEmptyKind",
   "capControls", "scanStopState"
 ];
 

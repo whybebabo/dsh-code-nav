@@ -3,10 +3,11 @@
 > **This is a fork of [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav).**
 > Upstream is not published to npm; this fork adds "selection → add to conversation"
 > (since v0.1.2), **common config-file support** (since v0.2.0), **Protocol Buffers
-> support** (since v0.3.0), a **clickable quote chip** (since v0.4.0) and **chunked /
-> paged large-file preview** (since v0.5.0), published to npm as
+> support** (since v0.3.0), a **clickable quote chip** (since v0.4.0), **chunked /
+> paged large-file preview** (since v0.5.0) and **go to line** (since v0.6.0),
+> published to npm as
 > [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> (current version **0.5.0**; the previous registry version is 0.4.0).
+> (current version **0.6.0**; the previous registry version is 0.5.0).
 > See [**Fork notes**](#fork-notes) below; the v0.1.2 change is open upstream as PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1).
 
@@ -17,6 +18,7 @@ When you open a code file in the sidebar, it detects the language by file type a
 - 🎨 **Per-language syntax highlighting** — extension → language detection with a lightweight hand-rolled tokenizer (comments / strings / keywords / types / numbers / functions); light & dark palettes follow the app theme automatically
 - 🧭 **Symbol outline navigation** — parses `class` / `interface` / `struct` / `enum` / `impl`, methods / functions, variables / fields / constants; filter by **All / Class / Method / Variable** chips, or jump from a dropdown symbol list (line flash on jump; symbol rows are keyboard reachable via Tab + `Enter` / `Space`); at most 500 symbols per file, with a notice above the code when the list is capped
 - 🔍 **In-file search** — highlights all matches, emphasizes the current one, shows `n/m` count, navigates with ↑/↓ buttons or `Enter` / `Shift+Enter`, with a match-case toggle; matches **literal substrings** (`.`, `*`, `(` are just themselves), up to 2000 matches, shown as `2000+` once capped; search covers the **whole file** (≤5 MB searches the in-memory content directly; >5 MB scans pages in the background with progress), so **you no longer have to scroll a match into memory first** — pressing Enter / Next on a match that is not loaded yet reads chunks until it is, then jumps there
+- 🎯 **Go to line** — type a line number in the box at the right of the toolbar and press `Enter` (or click **Go**): the viewer scrolls to that line and flashes it; a line that is not loaded yet is read in chunks until it is (with a "Reading up to line N…" notice), while a loaded one jumps immediately; non-positive-integer input says "Enter a positive whole line number (starting at 1)" and a number past the end says "The file has N lines, so line N does not exist" — the viewer never clamps the number and flashes a line you did not ask for; `Esc` clears the box
 - 🖱️ **Selection → add to conversation** — select code in the preview and an "Add to conversation" button floats above the selection; clicking it drops a clickable **quote chip** (`Quote <file> Lstart[-end]`, the same shape as the better-sidebar 0.30 quote chip) into the composer: the draft stays compact and the chip **expands on send** into a fenced block headed by `relative/path:start[-end]` (selections over 500 characters keep the path line only); clicking the chip jumps back to the source file and flashes the quoted lines. Hosts without a chip channel (or an unwritable record store) fall back along the better-sidebar chain: built-in `reference` chip → inserting the fenced block directly
 - 🗂️ **Common config formats** — JSON / YAML / TOML / XML / INI / properties / dotenv get highlighting and a structural outline too: keys, section headers, XML elements and XML attributes are coloured separately, section headers group under **Class** while keys and attributes group under **Variable**, and nesting shows as `key — container` in the symbol list
 - 🧾 **No more 500 KB truncation** — content beyond the first-paint budget is loaded in 256 KiB chunks (two chunks on first paint, more on scroll near the bottom or via **Load more / Load all**), with file-global line numbers and up to 50,000 lines by default (a **Load all (lift cap)** button reads the rest); only the rows near the viewport are actually mounted (virtual scrolling, the rest is spacer height), so opening a 16k-line file no longer freezes; files above the host's 5 MB inline limit switch to read-only paging through `fs.readPage` (128 KiB pages, normally trimmed to whole lines; a line longer than a page is stitched back together) with progress, retry and download; **search covers the whole file** (≤5 MB searches the in-memory text, >5 MB scans pages in the background) while the outline covers loaded lines and says so in the UI
@@ -43,7 +45,7 @@ Then **restart `dsh web`** (a new bundle needs a host-side reload) and **hard-re
 Name an **exact** version instead of relying only on the `^` range (take the number from the banner above, or `npm view @whybebabo/dsh-code-nav version`):
 
 ```
-@whybebabo/dsh-code-nav@0.5.0
+@whybebabo/dsh-code-nav@0.6.0
 ```
 
 pnpm 11's supply-chain guard defaults to `minimumReleaseAge: 1440`, i.e. only versions published at least 24 hours ago are preferred. Because that is a **built-in default** rather than an explicit setting, `minimumReleaseAgeStrict` defaults to `false`: pnpm does not fail, it falls back to a version old enough to satisfy the age gate. So with `^0.1.1` still recorded, installing again resolves 0.1.1 (mature) over a newer release (too new) and **reports success while the installed version never changes**.
@@ -98,6 +100,15 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 > responsive. This release also fixes cross-page long-line alignment, cross-chunk
 > tokenizer state, Kotlin `enum class` names, the cap-at-EOF escape hatch, and inserting
 > into a frozen composer.
+>
+> 0.6.0 is the **go-to-line release**: a line-number box sits to the right of the toolbar
+> find field — type a line and press `Enter` (or click **Go**) to scroll there and flash
+> the row. A target that is not loaded yet is read in chunks first (with a "Reading up to
+> line N…" notice, paged files included); a non-positive integer, or a number past the end
+> of the file, is reported as such and **flashes nothing** — the viewer never clamps the
+> number and flashes code you did not ask for. The decision lives in the pure function
+> `gotoLineState` (`invalid` / `outOfRange` / `unreachable` / `pending` / `jump`), pinned
+> by unit tests plus a jsdom render check.
 
 ## Fork notes
 
@@ -105,9 +116,9 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 
 **Why fork**: upstream registers its viewer with `priority: 10`, so for the extensions it handles the built-in `TextEditor` never mounts — and better-sidebar's "selection → add to conversation" popup lives inside `TextEditor` only, while the `betterSidebar` service exposes no selection / popup / draft API at all. Those files therefore lose the capability outright. Upstream has no such feature and there was a local need for it.
 
-**Differences from upstream** (v0.1.2 is the content of PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1); v0.2.0 adds config-file support; v0.2.1 fixes style ownership; v0.2.2 fixes correctness and hardens the build / release pipeline; v0.3.0 adds Protocol Buffers; v0.4.0 makes the quote chip clickable; v0.5.0 adds chunked / paged large-file preview):
+**Differences from upstream** (v0.1.2 is the content of PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1); v0.2.0 adds config-file support; v0.2.1 fixes style ownership; v0.2.2 fixes correctness and hardens the build / release pipeline; v0.3.0 adds Protocol Buffers; v0.4.0 makes the quote chip clickable; v0.5.0 adds chunked / paged large-file preview; v0.6.0 adds go-to-line):
 
-| | upstream `dsh-code-nav@0.1.0` | this fork `@whybebabo/dsh-code-nav@0.5.0` |
+| | upstream `dsh-code-nav@0.1.0` | this fork `@whybebabo/dsh-code-nav@0.6.0` |
 |---|---|---|
 | Selection → add to conversation | ❌ absent (lost once the viewer takes over) | ✅ floating button above the selection → a quote chip in the composer |
 | Draft shape | — | same shape as better-sidebar 0.30: a compact `Quote <file> Lstart[-end]` chip; clicking it jumps back to the source file and flashes the quoted lines |
@@ -118,9 +129,10 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 | Config-file support | ❌ none (json / yaml / toml / xml … fall to the built-in viewer, no highlighting or outline) | ✅ highlighting + structural outline for JSON / YAML / TOML / XML / INI / properties / dotenv |
 | Added language | ❌ no `.proto` | ✅ Protocol Buffers (`.proto`): highlighting + outline for message / enum / enum value / oneof / field / service / rpc / extend |
 | Large-file preview | ❌ truncated after 500 KB | ✅ 256 KiB chunks up to 5 MB, read-only `fs.readPage` paging above; virtual-scrolled rows; whole-file search; liftable 50,000-line soft cap |
+| Go to line | — | ✅ line-number box in the toolbar + `Enter` / **Go**; an unloaded target is read in chunks first; invalid / out-of-range numbers are reported, never clamped |
 | Outline / search correctness | — | every `<script>` block of a Vue / Svelte file is parsed with line numbers mapped back to the original file; case-insensitive matches report original-text coordinates (characters whose lowercase form changes length no longer shift positions); JSON keys are unescaped (`\uXXXX` etc.); the caps (50,000 lines by default, liftable / 2000 matches / 500 symbols) are surfaced in the UI |
 | Package name | `dsh-code-nav` | `@whybebabo/dsh-code-nav` (avoids claiming the upstream name) |
-| Version | 0.1.0 (not on npm) | 0.4.x (published to npm; the version lives in `package.json`) |
+| Version | 0.1.0 (not on npm) | 0.6.x (published to npm; the version lives in `package.json`) |
 | Built artifact id | hardcoded `dsh-code-nav` | injected by `scripts/build.mjs` from `package.json`, so a rename cannot drift; the build also checks top-level name collisions, un-stripped import/export, the export surface vs. template usage, and that the artifact contains every source line verbatim |
 | `<style>` ownership tag | — | keyed by the **full package name** in `data-plugin` (fixed in v0.2.1): client-modules reclaims styles by package name on uninstall / hot-replace, so a short name leaks the `<style>` and stale styling bleeds into the UI |
 | Everything else (highlighting / outline / search) | as above | **no difference from upstream** |
@@ -166,7 +178,7 @@ npm run release         # release rehearsal (--dry-run: no git writes, no networ
 `lib/client.js` is a **generated artifact**: after touching `src/**` or `scripts/client.template.js`
 you must re-run `npm run build`, otherwise the unit test that compares the committed bundle
 byte-for-byte against a fresh build fails (so does CI). There are no third-party dependencies —
-everything is plain node. `test/` holds the pure-logic unit tests (395 cases: tokenizer + per-language outline + config formats + search + whole-file scanning + render window + virtual-scroll row window + file chunking + selection payload + draft coordinates + quote-chip runtime + view-derived state + build/release guards); one of them counts the `test()` declarations across every `test/*.test.mjs` and compares them with both READMEs, so adding a test and forgetting to update the docs fails loudly.
+everything is plain node. `test/` holds the pure-logic unit tests (402 cases: tokenizer + per-language outline + config formats + search + whole-file scanning + render window + virtual-scroll row window + file chunking + selection payload + draft coordinates + quote-chip runtime + view-derived state (including the go-to-line decision) + build/release guards); one of them counts the `test()` declarations across every `test/*.test.mjs` and compares them with both READMEs, so adding a test and forgetting to update the docs fails loudly.
 
 - `src/lang-registry.js` — extension map + language metadata (keywords / comment syntax / string quotes / config colouring directives)
 - `src/properties-key.js` — Java properties key scanning + unescaping rules (shared by outline **and** highlighting so the two cannot drift apart)
@@ -188,7 +200,7 @@ everything is plain node. `test/` holds the pure-logic unit tests (395 cases: to
 ```sh
 node scripts/release-code-nav.mjs --dry-run   # print the plan only (incl. artifact freshness): no git writes, no requests
 node scripts/release-code-nav.mjs --yes       # real release: create repo (if missing) → push → tag → release → upload tgz
-node scripts/release-code-nav.mjs --yes --notes-file release-notes/v0.5.0.md
+node scripts/release-code-nav.mjs --yes --notes-file release-notes/v0.6.0.md
                                              # the Markdown becomes the release body; its first heading is the title
                                              # (override with --title); an existing release is updated in place
 node scripts/pr-better-sidebar.mjs --dry-run  # rehearse the upstream PR flow (exits before token / clone / commit / push)
