@@ -47,6 +47,8 @@ window.__ModuleLoader__.load({
 			".cn-search{flex:1;min-width:80px;display:flex;align-items:center;gap:4px;border:1px solid var(--cn-border);border-radius:8px;padding:1px 4px 1px 8px;background:var(--cn-input-bg)}",
 			".cn-search input{flex:1;min-width:0;border:none;outline:none;background:transparent;color:var(--cn-fg);font-size:12px;line-height:20px;padding:0}",
 			".cn-search input::placeholder{color:var(--cn-dim3)}",
+			// 正则模式下查询串编译失败：边框变告警色，具体原因在下面的提示条里说
+			".cn-search.invalid{border-color:var(--cn-warn)}",
 			// 跳转到行号：与查找框同一观感，宽度足够放下 6 位行号
 			".cn-goto{flex:none;display:flex;align-items:center;gap:2px;border:1px solid var(--cn-border);border-radius:8px;padding:1px 2px 1px 8px;background:var(--cn-input-bg)}",
 			".cn-goto input{flex:none;width:52px;border:none;outline:none;background:transparent;color:var(--cn-fg);font-size:12px;line-height:20px;padding:0}",
@@ -92,6 +94,8 @@ window.__ModuleLoader__.load({
 			".cn-code-wrap .cn-attr{color:var(--cn-attr)}",
 			".cn-code-wrap .cn-m{background:var(--cn-match-bg);border-radius:2px}",
 			".cn-code-wrap .cn-cu{background:var(--cn-match-cur);outline:1px solid var(--cn-match-cur);border-radius:2px}",
+			// 零宽匹配（`^`、`\b`）没有字符可染色：画成 2px 的光标条，别让计数和界面脱节
+			".cn-code-wrap .cn-m.cn-zero,.cn-code-wrap .cn-cu.cn-zero{display:inline-block;width:2px;height:14px;vertical-align:-2px;margin:0 -1px;border-radius:1px}",
 			".cn-plain{white-space:pre;padding:8px 12px;color:var(--cn-ident);font-family:var(--ds-font-family-code,monospace);font-size:12px;line-height:18px}",
 			".cn-sympop{position:absolute;top:30px;right:10px;left:10px;z-index:60;max-height:calc(100% - 46px);overflow:auto;border:1px solid var(--cn-border);border-radius:10px;background:var(--cn-pop-bg);box-shadow:0 8px 28px rgba(0,0,0,.28);padding:4px}",
 			".cn-symhead{display:flex;align-items:center;gap:8px;padding:4px 8px 6px;font-size:12px;color:var(--cn-dim);border-bottom:1px solid var(--cn-border);margin-bottom:4px}",
@@ -1390,6 +1394,8 @@ window.__ModuleLoader__.load({
 			"search.placeholder": "在文件中查找…",
 			"search.aria": "查找内容",
 			"search.case": "区分大小写",
+			"search.regex": "正则表达式（^ / $ 按行匹配）",
+			"search.regexInvalid": "正则表达式无效：{message}",
 			"search.prev": "上一个",
 			"search.next": "下一个",
 			"search.noMatch": "无匹配",
@@ -1452,6 +1458,8 @@ window.__ModuleLoader__.load({
 			"search.placeholder": "Find in file…",
 			"search.aria": "Find query",
 			"search.case": "Match case",
+			"search.regex": "Regular expression (^ / $ match line boundaries)",
+			"search.regexInvalid": "Invalid regular expression: {message}",
 			"search.prev": "Previous",
 			"search.next": "Next",
 			"search.noMatch": "No matches",
@@ -1609,7 +1617,8 @@ window.__ModuleLoader__.load({
 					const sp = spans[s];
 					const cls = sp.cls === "c-comment" ? "cn-c" : sp.cls === "c-string" ? "cn-s" : sp.cls === "c-kw" ? "cn-k" : sp.cls === "c-type" ? "cn-t" : sp.cls === "c-num" ? "cn-n" : sp.cls === "c-fn" ? "cn-f" : sp.cls === "c-ident" ? "cn-i" : sp.cls === "c-key" ? "cn-key" : sp.cls === "c-section" ? "cn-sec" : sp.cls === "c-tag" ? "cn-tag" : sp.cls === "c-attr" ? "cn-attr" : "";
 					const extra = sp.match ? (sp.current ? " cn-cu" : " cn-m") : "";
-					lineNodes.push(jsx("span", { className: cls + extra, "data-cn-cur": sp.current ? "1" : undefined, children: sp.text }, s));
+					// 零宽匹配（`^`、`\b`）的标记 span 没有文本：靠 .cn-zero 画成光标条
+					lineNodes.push(jsx("span", { className: cls + extra + (sp.zeroWidth === true ? " cn-zero" : ""), "data-cn-cur": sp.current ? "1" : undefined, children: sp.text }, s));
 				}
 			}
 			return jsxs("div", {
@@ -1842,6 +1851,8 @@ window.__ModuleLoader__.load({
 			const [lineNotice, setLineNotice] = react.useState(null);
 			const [query, setQuery] = react.useState("");
 			const [caseSensitive, setCaseSensitive] = react.useState(false);
+			/** 语法开关：查询串按正则表达式解释（默认仍是字面子串）。 */
+			const [regex, setRegex] = react.useState(false);
 			const [cur, setCur] = react.useState(0);
 			// 「上一处 / 下一处」的显式步进计数：单匹配时 curIndex 恒为 0，
 			// 只依赖序号的话 Enter 永远不滚（C-3）。
@@ -1865,6 +1876,15 @@ window.__ModuleLoader__.load({
 			// 大文件里逐字符重算「全部匹配 + 每行高亮区间」会吃掉输入延迟：只有派生
 			// 结果需要延后，输入框本身保持受控即时。
 			const deferredQuery = useDeferredValue(query);
+			/**
+			 * 正则模式下的编译结果：非法模式要当场说清楚（`(`、`[a-`），不能只显示
+			 * 「无匹配」—— 用户会以为文件里真的没有，而不是自己少打了一个括号。
+			 * 空查询不算错误；字面量模式永远没有这个错误。
+			 */
+			const searchError = react.useMemo(
+				() => (regex && deferredQuery !== "" ? __cn.compileSearchRegExp(deferredQuery, { caseSensitive }).error : null),
+				[regex, deferredQuery, caseSensitive]
+			);
 			/** 选中文字浮层（视口锚定；null = 隐藏）。 */
 			const [selPop, setSelPop] = react.useState(null);
 			/** 浮层数据的实时镜像：全局监听器只注册一次，必须读 ref 而非闭包。 */
@@ -2290,10 +2310,15 @@ window.__ModuleLoader__.load({
 			//   预算停的是两件事，界面文案和计数 `+` 完全不同（PREVIEW-4）。
 			// - 跨页半行（pending）同样要接住：起扫点就是加载器的游标，它可能正停在
 			//   一个跨页长行的中间；不带上这个半行，后面所有行号都会少算一行。
+			// - 正则模式按页编译、逐页匹配：页是按整行对齐的，所以 `^` / `$` 的锚点
+			//   语义与整文件一致；但**跨页边界**的模式（例如含 `\n` 的跨行模式）不会
+			//   命中 —— 客户端手里从来没有一份完整正文可以拼起来匹配。
 			react.useEffect(() => {
 				const seq = scanSeq.current + 1;
 				scanSeq.current = seq;
-				if (!paging || deferredQuery === "") {
+				const compiled = regex ? __cn.compileSearchRegExp(deferredQuery, { caseSensitive }) : null;
+				// 非法正则没有可扫的查询：直接收起扫描状态，别让进度条一直转
+				if (!paging || deferredQuery === "" || (compiled !== null && compiled.re === null)) {
 					setScan(null);
 					return undefined;
 				}
@@ -2303,7 +2328,7 @@ window.__ModuleLoader__.load({
 				const state = { matches: [], capped: false, cappedReason: null, lines: 0, offset: pageRef.current.offset };
 				// 已加载块逐块搜（不在拼接文本上搜：块边界是换行，拼接会制造跨块假命中）
 				for (const chunk of chunksRef.current) {
-					const found = __cn.findMatches(chunk.text, deferredQuery, { caseSensitive });
+					const found = __cn.findMatches(chunk.text, deferredQuery, { caseSensitive, regex });
 					const merged = __cn.appendScannedMatches(state.matches, found, state.lines, __cn.MAX_MATCHES);
 					state.matches = merged.matches;
 					if (merged.capped === true) { state.capped = true; state.cappedReason = "hits"; }
@@ -2332,7 +2357,7 @@ window.__ModuleLoader__.load({
 							}
 							if (cancelled || scanSeq.current !== seq) return;
 							scanPending = typeof piece.pending === "string" ? piece.pending : "";
-							const found = __cn.findMatches(piece.text, deferredQuery, { caseSensitive });
+							const found = __cn.findMatches(piece.text, deferredQuery, { caseSensitive, regex });
 							const merged = __cn.appendScannedMatches(state.matches, found, state.lines, __cn.MAX_MATCHES);
 							state.matches = merged.matches;
 							if (merged.capped === true) { state.capped = true; state.cappedReason = "hits"; }
@@ -2350,7 +2375,7 @@ window.__ModuleLoader__.load({
 					// 让在途的下一页结果作废：只认自己这一轮
 					scanSeq.current += 1;
 				};
-			}, [paging, deferredQuery, caseSensitive, path, pageUrl]);
+			}, [paging, deferredQuery, caseSensitive, regex, path, pageUrl]);
 
 			// 换文件 / 换路径：清空分块并加载首屏。这个 effect 在 paint 之后跑，
 			// 首屏会短暂显示「正在加载」—— 代价换来的是内存只与已加载的块成正比。
@@ -2482,10 +2507,10 @@ window.__ModuleLoader__.load({
 				if (deferredQuery === "") return EMPTY_MATCHES;
 				if (hasContent) {
 					if (typeof content !== "string") return EMPTY_MATCHES;
-					return __cn.findMatches(content, deferredQuery, { caseSensitive });
+					return __cn.findMatches(content, deferredQuery, { caseSensitive, regex });
 				}
 				return scan === null ? EMPTY_MATCHES : scan.matches;
-			}, [hasContent, content, deferredQuery, caseSensitive, scan]);
+			}, [hasContent, content, deferredQuery, caseSensitive, regex, scan]);
 			// 「后台扫描为什么停」的唯一来源：命中上限与字节预算的文案 / 计数 `+` 不同。
 			const scanStop = __cn.scanStopState(scan);
 			const matches = react.useMemo(() => {
@@ -2974,8 +2999,9 @@ window.__ModuleLoader__.load({
 			// 由下面的「预览上限之外」提示说明。
 			const matchCounterText = matchState.kind === "empty"
 				// 延后的查询值还没追上时别说「无匹配」；后台还在扫描时也不能说；
-				// 命中全在预览上限之外时由下面的 beyondCap 提示说明，同样不冒充「无匹配」
-				? (deferredQuery.length > 0 && !scanning && beyondCapCount === 0 ? t("search.noMatch") : "")
+				// 命中全在预览上限之外时由下面的 beyondCap 提示说明，同样不冒充「无匹配」；
+				// 正则编译失败时也不是「无匹配」（提示条会说哪里错了）。
+				? (deferredQuery.length > 0 && !scanning && beyondCapCount === 0 && searchError === null ? t("search.noMatch") : "")
 				: matchState.kind === "outsideOnly"
 					? ""
 					: (curIndex + 1) + "/" + matchState.total + (matchState.kind === "countCapped" ? "+" : "");
@@ -3031,13 +3057,14 @@ window.__ModuleLoader__.load({
 						className: "cn-bar",
 						children: [
 							jsxs("div", {
-								className: "cn-search",
+								className: "cn-search" + (searchError !== null ? " invalid" : ""),
 								children: [
 									jsx("input", {
 										type: "text",
 										value: query,
 										placeholder: t("search.placeholder"),
 										"aria-label": t("search.aria"),
+										"aria-invalid": searchError !== null,
 										onChange: (e) => onQuery(e.target.value),
 										onKeyDown: onKeyDown,
 										spellCheck: false
@@ -3058,6 +3085,21 @@ window.__ModuleLoader__.load({
 										onClick: () => { setCaseSensitive((v) => !v); setCur(0); },
 										children: "Aa"
 									}, "case"),
+									jsx("button", {
+										type: "button",
+										className: "cn-mini" + (regex ? " on" : ""),
+										title: t("search.regex"),
+										"aria-label": t("search.regex"),
+										"aria-pressed": regex,
+										// 换匹配语法就是换查询：当前定位与待续读目标一起作废
+										onClick: () => {
+											setRegex((v) => !v);
+											setCur(0);
+											pendingJumpRef.current = null;
+											setSearchJump(null);
+										},
+										children: ".*"
+									}, "regex"),
 									jsx("button", {
 										type: "button",
 										className: "cn-mini",
@@ -3104,6 +3146,15 @@ window.__ModuleLoader__.load({
 							}, "goto")
 						]
 					}, "searchbar") : null,
+					// 正则模式下的非法查询串：说出解析器给的原因（少括号 / 非法量词…），
+					// 而不是让计数停在空串、用户以为文件里没有匹配。
+					searchError === null
+						? null
+						: jsx("div", {
+							className: "cn-warn",
+							role: "status",
+							children: t("search.regexInvalid").replace("{message}", searchError)
+						}, "regexinvalid"),
 					// 超 5MB：宿主不给正文，这里用 sidebar/api/fs.readPage 只读分页。
 					// 说明行右侧放「全部加载」：与宿主内置分页预览的按钮对齐，读完整文件
 					// （解除 50,000 行预览上限），不必先搜索或滚到底。

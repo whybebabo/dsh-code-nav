@@ -1,7 +1,7 @@
 {
   "name": "@whybebabo/dsh-code-nav",
-  "version": "0.6.0",
-  "description": "DSH web plugin (dsh-better-sidebar companion): code and config file preview with per-language syntax highlighting, symbol outline navigation (class / method / variable, JSON/YAML/TOML/XML keys), whole-file search, chunked/paged large-file preview, and selection -> clickable quote chip in the conversation.",
+  "version": "0.7.0",
+  "description": "DSH web plugin (dsh-better-sidebar companion): code and config file preview with per-language syntax highlighting, symbol outline navigation (class / method / variable, JSON/YAML/TOML/XML keys), whole-file search (literal or regular expression), chunked/paged large-file preview, and selection -> clickable quote chip in the conversation.",
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
@@ -56,6 +56,7 @@
     "syntax-highlight",
     "outline",
     "search",
+    "regex",
     "selection",
     "conversation"
   ],

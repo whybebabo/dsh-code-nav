@@ -38,7 +38,7 @@ export const MODULES = ["lang-registry", "properties-key", "tokenize", "config-o
 export const EXPORTS = [
   "langOf", "langLabel", "LANG_EXT", "LANG_META",
   "tokenizeLines", "tokenizeLinesWithState", "outlineOf", "outlineOfTokens", "kindGroup", "OUTLINE_MAX_SYMBOLS",
-  "findMatches", "spansOfLine", "MAX_MATCHES",
+  "findMatches", "compileSearchRegExp", "spansOfLine", "MAX_MATCHES",
   "SCAN_MAX_BYTES", "appendScannedMatches", "scanProgress",
   "SELECTION_LIMIT", "selectionHeader", "selectionWhere", "selectionPayload", "buildSelectionInsert",
   "CHIP_PLACEHOLDER", "detectTextOf", "needsLeadingSpace", "hasQuoteMarkers",

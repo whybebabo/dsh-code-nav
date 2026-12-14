@@ -4,10 +4,11 @@
 > Upstream is not published to npm; this fork adds "selection → add to conversation"
 > (since v0.1.2), **common config-file support** (since v0.2.0), **Protocol Buffers
 > support** (since v0.3.0), a **clickable quote chip** (since v0.4.0), **chunked /
-> paged large-file preview** (since v0.5.0) and **go to line** (since v0.6.0),
+> paged large-file preview** (since v0.5.0), **go to line** (since v0.6.0) and
+> **regular-expression search** (since v0.7.0),
 > published to npm as
 > [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> (current version **0.6.0**; the previous registry version is 0.5.0).
+> (current version **0.7.0**; the previous registry version is 0.6.0).
 > See [**Fork notes**](#fork-notes) below; the v0.1.2 change is open upstream as PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1).
 
@@ -17,7 +18,7 @@ When you open a code file in the sidebar, it detects the language by file type a
 
 - 🎨 **Per-language syntax highlighting** — extension → language detection with a lightweight hand-rolled tokenizer (comments / strings / keywords / types / numbers / functions); light & dark palettes follow the app theme automatically
 - 🧭 **Symbol outline navigation** — parses `class` / `interface` / `struct` / `enum` / `impl`, methods / functions, variables / fields / constants; filter by **All / Class / Method / Variable** chips, or jump from a dropdown symbol list (line flash on jump; symbol rows are keyboard reachable via Tab + `Enter` / `Space`); at most 500 symbols per file, with a notice above the code when the list is capped
-- 🔍 **In-file search** — highlights all matches, emphasizes the current one, shows `n/m` count, navigates with ↑/↓ buttons or `Enter` / `Shift+Enter`, with a match-case toggle; matches **literal substrings** (`.`, `*`, `(` are just themselves), up to 2000 matches, shown as `2000+` once capped; search covers the **whole file** (≤5 MB searches the in-memory content directly; >5 MB scans pages in the background with progress), so **you no longer have to scroll a match into memory first** — pressing Enter / Next on a match that is not loaded yet reads chunks until it is, then jumps there
+- 🔍 **In-file search** — highlights all matches, emphasizes the current one, shows `n/m` count, navigates with ↑/↓ buttons or `Enter` / `Shift+Enter`, with a match-case toggle and a **regex toggle** (the `.*` button in the find field: off by default so `.`, `*`, `(` are just themselves; on, the query is a JS regular expression with `^` / `$` anchored per line, an invalid pattern reports the parser's reason instead of pretending "no matches", and zero-width matches are counted and drawn as a small marker); up to 2000 matches, shown as `2000+` once capped; search covers the **whole file** (≤5 MB searches the in-memory content directly; >5 MB scans pages in the background with progress), so **you no longer have to scroll a match into memory first** — pressing Enter / Next on a match that is not loaded yet reads chunks until it is, then jumps there
 - 🎯 **Go to line** — type a line number in the box at the right of the toolbar and press `Enter` (or click **Go**): the viewer scrolls to that line and flashes it; a line that is not loaded yet is read in chunks until it is (with a "Reading up to line N…" notice), while a loaded one jumps immediately; non-positive-integer input says "Enter a positive whole line number (starting at 1)" and a number past the end says "The file has N lines, so line N does not exist" — the viewer never clamps the number and flashes a line you did not ask for; `Esc` clears the box
 - 🖱️ **Selection → add to conversation** — select code in the preview and an "Add to conversation" button floats above the selection; clicking it drops a clickable **quote chip** (`Quote <file> Lstart[-end]`, the same shape as the better-sidebar 0.30 quote chip) into the composer: the draft stays compact and the chip **expands on send** into a fenced block headed by `relative/path:start[-end]` (selections over 500 characters keep the path line only); clicking the chip jumps back to the source file and flashes the quoted lines. Hosts without a chip channel (or an unwritable record store) fall back along the better-sidebar chain: built-in `reference` chip → inserting the fenced block directly
 - 🗂️ **Common config formats** — JSON / YAML / TOML / XML / INI / properties / dotenv get highlighting and a structural outline too: keys, section headers, XML elements and XML attributes are coloured separately, section headers group under **Class** while keys and attributes group under **Variable**, and nesting shows as `key — container` in the symbol list
@@ -45,7 +46,7 @@ Then **restart `dsh web`** (a new bundle needs a host-side reload) and **hard-re
 Name an **exact** version instead of relying only on the `^` range (take the number from the banner above, or `npm view @whybebabo/dsh-code-nav version`):
 
 ```
-@whybebabo/dsh-code-nav@0.6.0
+@whybebabo/dsh-code-nav@0.7.0
 ```
 
 pnpm 11's supply-chain guard defaults to `minimumReleaseAge: 1440`, i.e. only versions published at least 24 hours ago are preferred. Because that is a **built-in default** rather than an explicit setting, `minimumReleaseAgeStrict` defaults to `false`: pnpm does not fail, it falls back to a version old enough to satisfy the age gate. So with `^0.1.1` still recorded, installing again resolves 0.1.1 (mature) over a newer release (too new) and **reports success while the installed version never changes**.
@@ -109,6 +110,16 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 > number and flashes code you did not ask for. The decision lives in the pure function
 > `gotoLineState` (`invalid` / `outOfRange` / `unreachable` / `pending` / `jump`), pinned
 > by unit tests plus a jsdom render check.
+>
+> 0.7.0 is the **regex-search release**: a `.*` toggle in the find field switches the
+> query from a literal substring to a JavaScript regular expression (`\d+`,
+> `(?:foo|bar)`, `^import`, `\bTODO\b`, …), with `^` / `$` anchored per line. An invalid
+> pattern (missing parenthesis, bad quantifier) now shows the parser's own message
+> instead of leaving the counter blank, so it cannot be mistaken for "the file has no
+> matches". Zero-width matches (`^`, `\b`, `(?=x)`) are counted and drawn as a 2px
+> marker — there is no character to colour, but they must not vanish either. The Aa
+> toggle stacks with regex mode, and leaving the toggle off keeps the 0.6.0 behaviour
+> exactly.
 
 ## Fork notes
 
@@ -116,9 +127,9 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 
 **Why fork**: upstream registers its viewer with `priority: 10`, so for the extensions it handles the built-in `TextEditor` never mounts — and better-sidebar's "selection → add to conversation" popup lives inside `TextEditor` only, while the `betterSidebar` service exposes no selection / popup / draft API at all. Those files therefore lose the capability outright. Upstream has no such feature and there was a local need for it.
 
-**Differences from upstream** (v0.1.2 is the content of PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1); v0.2.0 adds config-file support; v0.2.1 fixes style ownership; v0.2.2 fixes correctness and hardens the build / release pipeline; v0.3.0 adds Protocol Buffers; v0.4.0 makes the quote chip clickable; v0.5.0 adds chunked / paged large-file preview; v0.6.0 adds go-to-line):
+**Differences from upstream** (v0.1.2 is the content of PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1); v0.2.0 adds config-file support; v0.2.1 fixes style ownership; v0.2.2 fixes correctness and hardens the build / release pipeline; v0.3.0 adds Protocol Buffers; v0.4.0 makes the quote chip clickable; v0.5.0 adds chunked / paged large-file preview; v0.6.0 adds go-to-line; v0.7.0 adds regex search):
 
-| | upstream `dsh-code-nav@0.1.0` | this fork `@whybebabo/dsh-code-nav@0.6.0` |
+| | upstream `dsh-code-nav@0.1.0` | this fork `@whybebabo/dsh-code-nav@0.7.0` |
 |---|---|---|
 | Selection → add to conversation | ❌ absent (lost once the viewer takes over) | ✅ floating button above the selection → a quote chip in the composer |
 | Draft shape | — | same shape as better-sidebar 0.30: a compact `Quote <file> Lstart[-end]` chip; clicking it jumps back to the source file and flashes the quoted lines |
@@ -130,9 +141,10 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 | Added language | ❌ no `.proto` | ✅ Protocol Buffers (`.proto`): highlighting + outline for message / enum / enum value / oneof / field / service / rpc / extend |
 | Large-file preview | ❌ truncated after 500 KB | ✅ 256 KiB chunks up to 5 MB, read-only `fs.readPage` paging above; virtual-scrolled rows; whole-file search; liftable 50,000-line soft cap |
 | Go to line | — | ✅ line-number box in the toolbar + `Enter` / **Go**; an unloaded target is read in chunks first; invalid / out-of-range numbers are reported, never clamped |
-| Outline / search correctness | — | every `<script>` block of a Vue / Svelte file is parsed with line numbers mapped back to the original file; case-insensitive matches report original-text coordinates (characters whose lowercase form changes length no longer shift positions); JSON keys are unescaped (`\uXXXX` etc.); the caps (50,000 lines by default, liftable / 2000 matches / 500 symbols) are surfaced in the UI |
+| Search matching | literal substrings | ✅ literal by default; the `.*` toggle switches to **regex mode** (`^` / `$` per line, stacks with `Aa`, invalid patterns reported verbatim, zero-width matches drawn as a 2px marker) |
+| Outline / search correctness | — | every `<script>` block of a Vue / Svelte file is parsed with line numbers mapped back to the original file; case-insensitive matches report original-text coordinates (characters whose lowercase form changes length no longer shift positions); JSON keys are unescaped (`\uXXXX` etc.); regex and literal modes share one coordinate / cap contract; the caps (50,000 lines by default, liftable / 2000 matches / 500 symbols) are surfaced in the UI |
 | Package name | `dsh-code-nav` | `@whybebabo/dsh-code-nav` (avoids claiming the upstream name) |
-| Version | 0.1.0 (not on npm) | 0.6.x (published to npm; the version lives in `package.json`) |
+| Version | 0.1.0 (not on npm) | 0.7.x (published to npm; the version lives in `package.json`) |
 | Built artifact id | hardcoded `dsh-code-nav` | injected by `scripts/build.mjs` from `package.json`, so a rename cannot drift; the build also checks top-level name collisions, un-stripped import/export, the export surface vs. template usage, and that the artifact contains every source line verbatim |
 | `<style>` ownership tag | — | keyed by the **full package name** in `data-plugin` (fixed in v0.2.1): client-modules reclaims styles by package name on uninstall / hot-replace, so a short name leaks the `<style>` and stale styling bleeds into the UI |
 | Everything else (highlighting / outline / search) | as above | **no difference from upstream** |
@@ -178,14 +190,14 @@ npm run release         # release rehearsal (--dry-run: no git writes, no networ
 `lib/client.js` is a **generated artifact**: after touching `src/**` or `scripts/client.template.js`
 you must re-run `npm run build`, otherwise the unit test that compares the committed bundle
 byte-for-byte against a fresh build fails (so does CI). There are no third-party dependencies —
-everything is plain node. `test/` holds the pure-logic unit tests (402 cases: tokenizer + per-language outline + config formats + search + whole-file scanning + render window + virtual-scroll row window + file chunking + selection payload + draft coordinates + quote-chip runtime + view-derived state (including the go-to-line decision) + build/release guards); one of them counts the `test()` declarations across every `test/*.test.mjs` and compares them with both READMEs, so adding a test and forgetting to update the docs fails loudly.
+everything is plain node. `test/` holds the pure-logic unit tests (413 cases: tokenizer + per-language outline + config formats + search + regex search + whole-file scanning + render window + virtual-scroll row window + file chunking + selection payload + draft coordinates + quote-chip runtime + view-derived state (including the go-to-line decision) + build/release guards); one of them counts the `test()` declarations across every `test/*.test.mjs` and compares them with both READMEs, so adding a test and forgetting to update the docs fails loudly.
 
 - `src/lang-registry.js` — extension map + language metadata (keywords / comment syntax / string quotes / config colouring directives)
 - `src/properties-key.js` — Java properties key scanning + unescaping rules (shared by outline **and** highlighting so the two cannot drift apart)
 - `src/tokenize.js` — cross-line state-machine tokenizer (block comments, Python triple quotes, C# verbatim strings, XML CDATA, escapes; config key / section / XML element + attribute colouring)
 - `src/config-outline.js` — structural outline for config formats (JSON document scanner + YAML / TOML / INI / properties / dotenv / XML extractors)
 - `src/outline.js` — brace-depth / indent driven outline parser (Allman brace-on-next-line style supported; Vue / Svelte extract every `<script>` block and re-add line offsets; the 500-symbol cap is applied here)
-- `src/search.js` — in-file matching (literal substrings, positions always in original-text coordinates) + token×match span merging; 2000-match cap; incremental paging-scan accumulator and progress/budget maths (`appendScannedMatches` / `scanProgress`)
+- `src/search.js` — in-file matching (literal by default, regex via the `.*` toggle; positions always in original-text coordinates) + token×match span merging (zero-width matches become a 2px marker); 2000-match cap; incremental paging-scan accumulator and progress/budget maths (`appendScannedMatches` / `scanProgress`)
 - `src/render-window.js` — render window (the client passes the 50,000-line preview cap, which can be lifted; the pure-function default is 20,000 as a fallback): find and outline share one clipping rule, so everything listed is jumpable
 - `src/file-chunks.js` — chunked loading (256 KiB per chunk): line-aligned cuts with file-global line numbers, over-long single lines skip tokenizing, and paged `fs.readPage` responses normalise to the same shape — with cross-page half-lines stitched back into one line
 - `src/virtual-rows.js` — virtual-scroll row window: only rows near the viewport are mounted, the rest is spacer height so the scroll height stays identical; line number → scrollTop jump math lives here too
@@ -200,7 +212,7 @@ everything is plain node. `test/` holds the pure-logic unit tests (402 cases: to
 ```sh
 node scripts/release-code-nav.mjs --dry-run   # print the plan only (incl. artifact freshness): no git writes, no requests
 node scripts/release-code-nav.mjs --yes       # real release: create repo (if missing) → push → tag → release → upload tgz
-node scripts/release-code-nav.mjs --yes --notes-file release-notes/v0.6.0.md
+node scripts/release-code-nav.mjs --yes --notes-file release-notes/v0.7.0.md
                                              # the Markdown becomes the release body; its first heading is the title
                                              # (override with --title); an existing release is updated in place
 node scripts/pr-better-sidebar.mjs --dry-run  # rehearse the upstream PR flow (exits before token / clone / commit / push)
@@ -243,11 +255,12 @@ the unit tests (`npm test`, which also syntax-checks the `lib/index.js` entry an
   - **≤ 5 MB**: the full text is already on the client, so it is searched directly and `n/m` is the whole-file count; when the match line is not loaded yet, Enter / Next reads chunks until it is and then jumps there (typing alone does not trigger reads — otherwise every keystroke would load a chunk).
   - **> 5 MB**: the client has no text, so search scans pages in the background (128 KiB each, with progress) and matches appear as the scan advances; the scan budget is **64 MB** and the UI says so when it is hit. Changing the query or the file cancels the previous scan.
   - Matches past the **50,000-line** preview cap are counted but cannot be jumped to while the cap is on; the UI says so separately and offers a **Load all (lift cap)** button that reads the remaining lines (page by page, with progress), after which those matches become jumpable.
+  - **Matching mode**: literal substrings by default; the `.*` button in the find field switches to **regex mode** (JS syntax, `^` / `$` anchored per line, `Aa` controls case, an invalid pattern shows the parser's message). In paged mode the regex is compiled and matched per page: pages are line-aligned, so `^` / `$` keep their meaning, but a pattern that spans a **page boundary** (for example one containing `\n`) cannot match — the client never holds one complete text to run it against.
 - The outline covers **only the loaded lines** (the top notice says so), and the 50,000-line load cap is surfaced too. Multi-line comment / string state is now **carried across chunk boundaries** (chunk cuts no longer reset it); Vue / Svelte `<script>` blocks are re-tokenized as a whole while the loaded prefix is ≤500 KB, and larger SFCs fall back to per-chunk tokenization (script lines after the first chunk may lose highlighting; line numbers, search and quotes stay exact)
 - Only the loaded lines **near the viewport** are mounted (virtual scrolling; rows outside it are replaced by spacer height). This is not a memory optimisation but the thing that keeps the preview alive: mounting all 8,148 lines of a C++ file made the desktop host spend ~10 s in a single style recalc (a hundred-plus thousand elements × the host's hundred-plus stylesheets) — which is exactly the "opening a large file freezes the app" report. Scroll height, line numbers, jumps and the all-rows layout stay identical; the trade-off is that a native drag-selection breaks at the window edge. "Add to conversation" still slices the text by line number, and find / outline / quote jumps scroll the target line into the window before flashing it
 - Lines that are too long (over **8,000 characters** or **500 highlight segments**) drop per-token highlighting and render as plain text (content stays intact and selectable/searchable; jumping and flashing still land on the line): putting tens of thousands of `<span>` elements on one line freezes browser layout/paint (measured: a 928 KB single-line JSON = 54,508 segments, where Chromium never produced the first frame)
 - Four caps are always stated in the UI: at most **50,000 lines** are loaded per file by default (the footer shows the loaded count and the total once complete, and a **Load all (lift cap)** button removes the cap — memory and tokenizing time then grow with the line count), whole-file scanning reads at most **64 MB** (past that it says only the first 64 MB was scanned; if the 2,000-match cap stops it first, it says so instead), search returns at most **2,000** matches (the counter shows `2000+`), and the outline lists at most **500** symbols ("Too many symbols — listing the first 500")
-- Search matches **literal substrings**, not regular expressions: `.`, `*`, `(`, `\` are themselves, so there is nothing to learn and no unbalanced-parenthesis error — the trade-off is no pattern matching
+- Search is **literal by default**: `.`, `*`, `(`, `\` are themselves and an unbalanced parenthesis never errors; the `.*` button in the find field enables **regex mode** (JS syntax, `^` / `$` anchored per line, case-insensitive unless `Aa` is on, invalid patterns reported with the parser's message; zero-width matches are counted and drawn as a 2px marker). In paged files above 5 MB the scan is per page, so a match spanning a **page boundary** (e.g. a multi-line pattern containing `\n`) is not found; catastrophic-backtracking patterns (`(a+)+`-style nested quantifiers) can make the page slow, so avoid them
 - Outline names are capped at 80 characters (code and config formats alike): longer candidates are treated as misparses and dropped, so a whole line can never be rendered as a "name"
 - Vue / Svelte highlight the JS/TS inside each `<script>` block; template sections are not highlighted. Several blocks in one file (`<script>` plus `<script setup>`) are all parsed, with symbol lines mapped back to the original file
 - Config parsing is **syntax-level only**: JSON is not schema-validated, YAML does not expand anchors / aliases or folded scalars (but the container relationship at an anchor / tag is preserved), XML does not interpret namespace semantics or DTDs; duplicate keys each get their own entry (no deduplication)
