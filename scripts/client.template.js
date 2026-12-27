@@ -3364,7 +3364,7 @@ window.__ModuleLoader__.load({
 		//#endregion
 
 		//#region plugin
-		const inject = ["betterSidebar", "locale"];
+		const inject = ["betterSidebar", "locale", "sessions"];
 
 		/**
 		 * 客户端插件主体：注册代码文件预览器 + 引用 chip 的两个 input-trigger source。

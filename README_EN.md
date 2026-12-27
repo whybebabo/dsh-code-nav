@@ -8,7 +8,7 @@
 > **regular-expression search** (since v0.7.0),
 > published to npm as
 > [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> (current version **0.7.0**; the previous registry version is 0.6.0).
+> (current version **0.7.1**).
 > See [**Fork notes**](#fork-notes) below; the v0.1.2 change is open upstream as PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1).
 
@@ -27,11 +27,12 @@ When you open a code file in the sidebar, it detects the language by file type a
 ## Prerequisites
 
 - DSH (`dsh web`) running
-- [dsh-better-sidebar](https://www.npmjs.com/package/dsh-better-sidebar) installed (including the bundled scenario via the aggregate package `@linxin666/dsh-web-ui-all`); the quote chip's click-through needs **0.30.0+** (older versions still get the chip and the correct expansion, but a click does not land on the lines)
+- For DSH **0.4.0-rc.1** install and enable [dsh-better-sidebar 0.36.0](https://www.npmjs.com/package/dsh-better-sidebar/v/0.36.0) separately before Code Nav. DSH skips 0.34.0-alpha.4. Recheck the sidebar’s supported range before upgrading to stable 0.4.0.
 
 ## Install
 
 ```sh
+dsh plugin --profile web add dsh-better-sidebar@0.36.0
 dsh plugin --profile web add @whybebabo/dsh-code-nav
 ```
 
@@ -46,7 +47,7 @@ Then **restart `dsh web`** (a new bundle needs a host-side reload) and **hard-re
 Name an **exact** version instead of relying only on the `^` range (take the number from the banner above, or `npm view @whybebabo/dsh-code-nav version`):
 
 ```
-@whybebabo/dsh-code-nav@0.7.0
+@whybebabo/dsh-code-nav@0.7.1
 ```
 
 pnpm 11's supply-chain guard defaults to `minimumReleaseAge: 1440`, i.e. only versions published at least 24 hours ago are preferred. Because that is a **built-in default** rather than an explicit setting, `minimumReleaseAgeStrict` defaults to `false`: pnpm does not fail, it falls back to a version old enough to satisfy the age gate. So with `^0.1.1` still recorded, installing again resolves 0.1.1 (mature) over a newer release (too new) and **reports success while the installed version never changes**.
@@ -129,7 +130,7 @@ Naming an exact version leaves a single candidate in range, which pnpm installs 
 
 **Differences from upstream** (v0.1.2 is the content of PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1); v0.2.0 adds config-file support; v0.2.1 fixes style ownership; v0.2.2 fixes correctness and hardens the build / release pipeline; v0.3.0 adds Protocol Buffers; v0.4.0 makes the quote chip clickable; v0.5.0 adds chunked / paged large-file preview; v0.6.0 adds go-to-line; v0.7.0 adds regex search):
 
-| | upstream `dsh-code-nav@0.1.0` | this fork `@whybebabo/dsh-code-nav@0.7.0` |
+| | upstream `dsh-code-nav@0.1.0` | this fork `@whybebabo/dsh-code-nav@0.7.1` |
 |---|---|---|
 | Selection → add to conversation | ❌ absent (lost once the viewer takes over) | ✅ floating button above the selection → a quote chip in the composer |
 | Draft shape | — | same shape as better-sidebar 0.30: a compact `Quote <file> Lstart[-end]` chip; clicking it jumps back to the source file and flashes the quoted lines |
@@ -190,7 +191,7 @@ npm run release         # release rehearsal (--dry-run: no git writes, no networ
 `lib/client.js` is a **generated artifact**: after touching `src/**` or `scripts/client.template.js`
 you must re-run `npm run build`, otherwise the unit test that compares the committed bundle
 byte-for-byte against a fresh build fails (so does CI). There are no third-party dependencies —
-everything is plain node. `test/` holds the pure-logic unit tests (413 cases: tokenizer + per-language outline + config formats + search + regex search + whole-file scanning + render window + virtual-scroll row window + file chunking + selection payload + draft coordinates + quote-chip runtime + view-derived state (including the go-to-line decision) + build/release guards); one of them counts the `test()` declarations across every `test/*.test.mjs` and compares them with both READMEs, so adding a test and forgetting to update the docs fails loudly.
+everything is plain node. `test/` holds the pure-logic unit tests (415 cases: tokenizer + per-language outline + config formats + search + regex search + whole-file scanning + render window + virtual-scroll row window + file chunking + selection payload + draft coordinates + quote-chip runtime + view-derived state (including the go-to-line decision) + build/release guards); one of them counts the `test()` declarations across every `test/*.test.mjs` and compares them with both READMEs, so adding a test and forgetting to update the docs fails loudly.
 
 - `src/lang-registry.js` — extension map + language metadata (keywords / comment syntax / string quotes / config colouring directives)
 - `src/properties-key.js` — Java properties key scanning + unescaping rules (shared by outline **and** highlighting so the two cannot drift apart)

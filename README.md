@@ -8,7 +8,7 @@
 > **可点击的引用 chip**（v0.4.0 起）、**大文件分块 / 分页预览**（v0.5.0 起）与
 > **跳转到第 N 行**（v0.6.0 起）、**查找正则模式**（v0.7.0 起），并以
 > [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> 发布到 npm（当前版本 **0.7.0**；npm 上此前的最新版是 0.6.0）。
+> 发布到 npm。仓库当前版本 **0.7.1**。
 > 差异见下方[**Fork 说明**](#fork-说明)；v0.1.2 的改动已作为 PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1) 提交上游。
 
@@ -27,11 +27,12 @@ DSH（DeepSeek Harness）Web 插件 —— **dsh-better-sidebar 代码预览导�
 ## 前置
 
 - DSH `dsh web` 可正常运行
-- 已安装 [dsh-better-sidebar](https://www.npmjs.com/package/dsh-better-sidebar)（含聚合包 `@linxin666/dsh-web-ui-all` 带入的场景）；引用 chip 的点击落地需要 **0.30.0+**（更旧版本仍能落 chip 并正确展开，只是点击不定位行）
+- DSH **0.4.0-rc.1** 请单独安装并启用 [dsh-better-sidebar 0.36.0](https://www.npmjs.com/package/dsh-better-sidebar/v/0.36.0)。0.34.0-alpha.4 会被宿主跳过。确认侧栏已加载后再启用 Code Nav。正式版 0.4.0 需重新核对侧栏兼容范围。
 
 ## 安装
 
 ```sh
+dsh plugin --profile web add dsh-better-sidebar@0.36.0
 dsh plugin --profile web add @whybebabo/dsh-code-nav
 ```
 
@@ -46,7 +47,7 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 已经装过本插件时，请**指定精确版本**，不要只依赖 `^` 范围（版本号见上方「当前版本」或 `npm view @whybebabo/dsh-code-nav version`）：
 
 ```
-@whybebabo/dsh-code-nav@0.7.0
+@whybebabo/dsh-code-nav@0.7.1
 ```
 
 原因：pnpm 11 的供应链防护默认值 `minimumReleaseAge: 1440` 表示"发布满 24 小时的版本才优先安装"。由于这是**内置默认值**（非显式配置），`minimumReleaseAgeStrict` 默认为 `false` —— pnpm 不会报错，而是退回安装一个"够老"的版本。于是已装 0.1.1 的人再执行 `^0.1.1`，pnpm 会认为 0.1.1 够老、新版本太新，**命令显示成功、版本却停在原地**。
@@ -111,7 +112,7 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 
 **相对上游的差异**（v0.1.2 的改动即 PR [#1](https://github.com/AnakinCao/dsh-code-nav/pull/1) 的内容；v0.2.0 追加配置文件支持；v0.2.1 修样式归属；v0.2.2 修正确性并加固构建/发布链路；v0.3.0 新增 Protocol Buffers；v0.4.0 引用 chip 可点击；v0.5.0 大文件分块 / 分页预览；v0.6.0 跳转到第 N 行；v0.7.0 查找正则模式）：
 
-| 项 | 上游 `dsh-code-nav@0.1.0` | 本 fork `@whybebabo/dsh-code-nav@0.7.0` |
+| 项 | 上游 `dsh-code-nav@0.1.0` | 本 fork `@whybebabo/dsh-code-nav@0.7.1` |
 |---|---|---|
 | 选中文字 → 添加到对话 | ❌ 无（接管后该能力消失） | ✅ 选区上方浮层按钮 → 会话输入框里落成一枚引用 chip |
 | 草稿形态 | — | 与 better-sidebar 0.30 同形：`引用 文件 L起-止` 的紧凑 chip；点击跳回源文件并闪烁被引行段 |
@@ -171,7 +172,7 @@ npm run release        # 发布演练（--dry-run，不写 git、不发网络请
 
 `lib/client.js` 是**产物**，改了 `src/**` 或 `scripts/client.template.js` 都必须重新 `npm run build`，
 否则单测里的「产物 == 源码」逐字比对会失败（CI 同样会失败）。无第三方依赖，全程只用 node。
-`test/` 下是纯逻辑单测（413 例：分词 + 各语言大纲 + 配置格式 + 查找 + 正则查找 + 全文扫描 + 渲染窗口 + 虚拟滚动窗口 + 文件分块 + 选区载荷 + 草稿坐标 + 引用 chip 运行时 + 视图派生状态（含行号跳转判定） + 构建/发布校验），
+`test/` 下是纯逻辑单测（415 例：分词 + 各语言大纲 + 配置格式 + 查找 + 正则查找 + 全文扫描 + 渲染窗口 + 虚拟滚动窗口 + 文件分块 + 选区载荷 + 草稿坐标 + 引用 chip 运行时 + 视图派生状态（含行号跳转判定） + 构建/发布校验），
 其中一例会数 `test/` 下所有测试文件的 `test()` 数量并与两份 README 对齐 —— 加测试却忘改文档会直接失败。
 
 - `src/lang-registry.js` —— 扩展名映射 + 语言元数据（关键字 / 注释语法 / 字符串引号 / 配置格式的上色指令）

@@ -1,6 +1,6 @@
 {
   "name": "@whybebabo/dsh-code-nav",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "DSH web plugin (dsh-better-sidebar companion): code and config file preview with per-language syntax highlighting, symbol outline navigation (class / method / variable, JSON/YAML/TOML/XML keys), whole-file search (literal or regular expression), chunked/paged large-file preview, and selection -> clickable quote chip in the conversation.",
   "type": "module",
   "main": "lib/index.js",
@@ -43,7 +43,12 @@
       "patch": "./cordis.patch.yml"
     },
     "client": {
-      "platform": "web"
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-api-session-controller",
+        "dsh-better-sidebar"
+      ]
     }
   },
   "keywords": [
@@ -60,5 +65,13 @@
     "selection",
     "conversation"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependencies": {
+    "dsh-better-sidebar": ">=0.36.0"
+  },
+  "peerDependenciesMeta": {
+    "dsh-better-sidebar": {
+      "optional": true
+    }
+  }
 }

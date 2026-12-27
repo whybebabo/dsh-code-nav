@@ -12,8 +12,6 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { tokenizeLines, tokenizeLinesWithState } from "../src/tokenize.js";
 import { LANG_META } from "../src/lang-registry.js";
 import { planChunk } from "../src/file-chunks.js";
@@ -507,9 +505,15 @@ test("未知语言 / 非法文本：两个 API 都返回 null", () => {
   }
 });
 
-test("真实 fixture：large-widgets.cpp 的字节拼接不变量 + 分块等价", () => {
-  const path = join(import.meta.dirname, "..", "..", "big-demo", "large-widgets.cpp");
-  const cpp = readFileSync(path, "utf8");
+test("大型 C++ 文件的字节拼接不变量 + 分块等价", () => {
+  // Generate a deterministic multiline fixture so a clean checkout can run this test.
+  const cpp = Array.from({ length: 4500 }, (_, i) => [
+    `/* widget ${i}`, "   跨行注释 */",
+    `class Widget${i} final : public WidgetBase {`,
+    `  const char* label = R"cpp(W${i}`, '  // literal text)cpp";',
+    `  int value() const { return ${i}; }`, "};", "",
+  ].join("\n")).join("");
+  assert.ok(cpp.length >= 500000);
   // 分词器有 500KB 上限：整文本对照只看前 500,000 字符（与上限同口径，不触发截断）
   const text = cpp.slice(0, 500000);
   const whole = tokenizeLines(text, "cpp");
@@ -541,7 +545,7 @@ test("真实 fixture：large-widgets.cpp 的字节拼接不变量 + 分块等价
     if (piece.eof) break;
     offset = piece.nextOffset;
   }
-  assert.deepStrictEqual(got, whole, "large-widgets.cpp 分块结果应与整文本一致");
+  assert.deepStrictEqual(got, whole, "大型 C++ 文件分块结果应与整文本一致");
 });
 
 test("synthetic JS / Python / XML fixture 的字节拼接不变量", () => {
