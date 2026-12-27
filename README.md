@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **npm 账号正在恢复申诉中，暂时无法向 npm 发布新版本。** 请从 [GitHub Release v0.7.1](https://github.com/whybebabo/dsh-code-nav/releases/tag/v0.7.1) 下载 [`.tgz` 安装包](https://github.com/whybebabo/dsh-code-nav/releases/download/v0.7.1/whybebabo-dsh-code-nav-0.7.1.tgz)。
+
 # @whybebabo/dsh-code-nav
 
 <div align="center">🌏 <a href="./README_EN.md"><b>English</b></a> · 中文</div>
@@ -8,7 +11,7 @@
 > **可点击的引用 chip**（v0.4.0 起）、**大文件分块 / 分页预览**（v0.5.0 起）与
 > **跳转到第 N 行**（v0.6.0 起）、**查找正则模式**（v0.7.0 起），并以
 > [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> 发布到 npm。仓库当前版本 **0.7.1**。
+> 发布过旧版。仓库当前版本 **0.7.1** 通过 GitHub Releases 分发。
 > 差异见下方[**Fork 说明**](#fork-说明)；v0.1.2 的改动已作为 PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1) 提交上游。
 
@@ -31,9 +34,11 @@ DSH（DeepSeek Harness）Web 插件 —— **dsh-better-sidebar 代码预览导�
 
 ## 安装
 
+下载 [`whybebabo-dsh-code-nav-0.7.1.tgz`](https://github.com/whybebabo/dsh-code-nav/releases/download/v0.7.1/whybebabo-dsh-code-nav-0.7.1.tgz)，无需解压。在安装包所在目录执行以下命令。 如果已经启用了 Better Sidebar 0.36.0，可跳过第一条命令。
+
 ```sh
 dsh plugin --profile web add dsh-better-sidebar@0.36.0
-dsh plugin --profile web add @whybebabo/dsh-code-nav
+dsh plugin --profile web add ./whybebabo-dsh-code-nav-0.7.1.tgz
 ```
 
 装完**重启 `dsh web`**（新增 bundle 需 host 侧重载），再硬刷新浏览器（Cmd/Ctrl+Shift+R）。
@@ -44,15 +49,7 @@ dsh plugin --profile web add @whybebabo/dsh-code-nav
 
 ### 升级到新版本
 
-已经装过本插件时，请**指定精确版本**，不要只依赖 `^` 范围（版本号见上方「当前版本」或 `npm view @whybebabo/dsh-code-nav version`）：
-
-```
-@whybebabo/dsh-code-nav@0.7.1
-```
-
-原因：pnpm 11 的供应链防护默认值 `minimumReleaseAge: 1440` 表示"发布满 24 小时的版本才优先安装"。由于这是**内置默认值**（非显式配置），`minimumReleaseAgeStrict` 默认为 `false` —— pnpm 不会报错，而是退回安装一个"够老"的版本。于是已装 0.1.1 的人再执行 `^0.1.1`，pnpm 会认为 0.1.1 够老、新版本太新，**命令显示成功、版本却停在原地**。
-
-写成精确版本后，范围内只剩一个候选，pnpm 会安装它并把该版本记入 `minimumReleaseAgeExclude`。或者等新版本发布满 24 小时后再用 `^` 升级。
+升级到 `@whybebabo/dsh-code-nav@0.7.1` 时，请使用上面的 GitHub Release 安装包。直接按包名从 npm 安装仍会得到旧版。
 
 > 从 0.1.x 升到 0.2.0 是**纯新增**：只多了配置格式的识别与上色，代码文件的既有行为不变。
 >

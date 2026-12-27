@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **The npm account recovery appeal is pending, so new versions cannot be published to npm yet.** Download the [`.tgz` package](https://github.com/whybebabo/dsh-code-nav/releases/download/v0.7.1/whybebabo-dsh-code-nav-0.7.1.tgz) from [GitHub Release v0.7.1](https://github.com/whybebabo/dsh-code-nav/releases/tag/v0.7.1).
+
 # @whybebabo/dsh-code-nav
 
 > **This is a fork of [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav).**
@@ -5,10 +8,10 @@
 > (since v0.1.2), **common config-file support** (since v0.2.0), **Protocol Buffers
 > support** (since v0.3.0), a **clickable quote chip** (since v0.4.0), **chunked /
 > paged large-file preview** (since v0.5.0), **go to line** (since v0.6.0) and
-> **regular-expression search** (since v0.7.0),
-> published to npm as
-> [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav)
-> (current version **0.7.1**).
+> **regular-expression search** (since v0.7.0).
+> Previous versions were published to npm as
+> [`@whybebabo/dsh-code-nav`](https://www.npmjs.com/package/@whybebabo/dsh-code-nav).
+> The current version **0.7.1** is available on GitHub Releases.
 > See [**Fork notes**](#fork-notes) below; the v0.1.2 change is open upstream as PR
 > [AnakinCao/dsh-code-nav#1](https://github.com/AnakinCao/dsh-code-nav/pull/1).
 
@@ -31,9 +34,11 @@ When you open a code file in the sidebar, it detects the language by file type a
 
 ## Install
 
+Download [`whybebabo-dsh-code-nav-0.7.1.tgz`](https://github.com/whybebabo/dsh-code-nav/releases/download/v0.7.1/whybebabo-dsh-code-nav-0.7.1.tgz) and run the following command from its directory. Leave the archive intact. Skip the first command if Better Sidebar 0.36.0 is already enabled.
+
 ```sh
 dsh plugin --profile web add dsh-better-sidebar@0.36.0
-dsh plugin --profile web add @whybebabo/dsh-code-nav
+dsh plugin --profile web add ./whybebabo-dsh-code-nav-0.7.1.tgz
 ```
 
 Then **restart `dsh web`** (a new bundle needs a host-side reload) and **hard-refresh** the browser (Cmd/Ctrl+Shift+R).
@@ -44,15 +49,7 @@ Then **restart `dsh web`** (a new bundle needs a host-side reload) and **hard-re
 
 ### Upgrading an existing install
 
-Name an **exact** version instead of relying only on the `^` range (take the number from the banner above, or `npm view @whybebabo/dsh-code-nav version`):
-
-```
-@whybebabo/dsh-code-nav@0.7.1
-```
-
-pnpm 11's supply-chain guard defaults to `minimumReleaseAge: 1440`, i.e. only versions published at least 24 hours ago are preferred. Because that is a **built-in default** rather than an explicit setting, `minimumReleaseAgeStrict` defaults to `false`: pnpm does not fail, it falls back to a version old enough to satisfy the age gate. So with `^0.1.1` still recorded, installing again resolves 0.1.1 (mature) over a newer release (too new) and **reports success while the installed version never changes**.
-
-Naming an exact version leaves a single candidate in range, which pnpm installs and records in `minimumReleaseAgeExclude`. Alternatively, wait 24 hours after a release before upgrading with a `^` range.
+To upgrade to `@whybebabo/dsh-code-nav@0.7.1`, use the GitHub Release package above. Installing by package name from npm still gives you an older version.
 
 > Going from 0.1.x to 0.2.0 is **purely additive**: config-format detection and colouring only; existing behaviour for code files is unchanged.
 >
